@@ -103,8 +103,8 @@ def scenario_records(pack: Pack | str | Path) -> list[dict[str, Any]]:
     ("Scenario export") and consumed by regllm, which should not need to import these model
     classes to read it.
 
-    Raises :class:`carveout.PackInvalid` when the pack has blocking lint errors (the message L5
-    gives) and :class:`carveout.InputError` when a scenario's facts cannot be checked.
+    Raises :class:`carveout.PackInvalid` when the pack has blocking lint errors, carrying those
+    issues, and :class:`carveout.InputError` when a scenario's facts cannot be checked.
     """
     p = _pack(pack)
     # Refuse before deciding anything: with no scenarios the loop below would never reach

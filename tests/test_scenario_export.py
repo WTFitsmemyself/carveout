@@ -108,4 +108,7 @@ def test_cli_refusal_matches_the_lint_message(monkeypatch):
     monkeypatch.setattr("carveout.cli._load", lambda *a, **k: broken)
     result = runner.invoke(app, ["scenarios", "anything"])
     assert result.exit_code == 1
-    assert "cannot run scenarios: pack has blocking lint errors" in result.output
+    assert "cannot run scenarios: pack has 1 blocking lint error(s)" in result.output
+    # The issues themselves, so the reader does not need a second `carveout lint` run.
+    assert "[L1]" in result.output
+    assert "not handled by any exception" in result.output

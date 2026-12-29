@@ -214,11 +214,11 @@ def scenarios_cmd(
     p = _load(pack, corpus, as_json)
     try:
         records = scenario_records(p)
-    except PackInvalid:
+    except PackInvalid as e:
+        # The exception already lists the blocking issues, so the reader does not have to run
+        # `carveout lint` to find out which one stopped the export.
         raise _fail(
-            "error: cannot run scenarios: pack has blocking lint errors",
-            as_json=as_json,
-            kind="pack_invalid",
+            f"error: cannot run scenarios: {e}", as_json=as_json, kind="pack_invalid"
         ) from None
     except InputError as e:
         raise _fail(
