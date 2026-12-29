@@ -44,6 +44,7 @@ def test_public_api_is_exactly_all():
         "check",
         "list_packs",
         "load_pack",
+        "scenario_records",
         "verify_record",
     }
     assert set(carveout.__all__) == expected

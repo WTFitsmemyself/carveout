@@ -24,7 +24,8 @@ from typing import Any
 
 from .dsl import load_pack as _load_pack_dir
 from .dsl import resolve_pack
-from .engine import Decision, check, effective_statuses
+from .engine import Decision, PackInvalid, _cites, check, effective_statuses
+from .lint import blocking_issues
 from .model import Pack
 from .provenance import decision_id as _decision_id
 
@@ -88,6 +89,85 @@ class Certificate:
         if not self.passed:
             out["output"] = self.output
         return out
+
+
+SCENARIO_SCHEMA = "carveout-scenario/1"
+
+
+def scenario_records(pack: Pack | str | Path) -> list[dict[str, Any]]:
+    """One record per scenario: its facts, what the pack expects, and what carveout decides.
+
+    Each scenario is run the way lint L5 runs it — ``decided_at`` pinned to the epoch — so the
+    output is deterministic and ``matches_expectation`` is the same comparison L5 makes. Records
+    keep the order of the scenario files. The format is documented in ``docs/integrations.md``
+    ("Scenario export") and consumed by regllm, which should not need to import these model
+    classes to read it.
+
+    Raises :class:`carveout.PackInvalid` when the pack has blocking lint errors (the message L5
+    gives) and :class:`carveout.InputError` when a scenario's facts cannot be checked.
+    """
+    p = _pack(pack)
+    # Refuse before deciding anything: with no scenarios the loop below would never reach
+    # check(), and an empty export would look like a pack that is fine.
+    blocking = blocking_issues(p)
+    if blocking:
+        raise PackInvalid(blocking)
+    rules = {r.id: r for r in p.rules}
+    out: list[dict[str, Any]] = []
+    for sc in p.scenarios:
+        d = check(
+            p, sc.facts, require_approved=sc.require_approved, decided_at="1970-01-01T00:00:00Z"
+        )
+        facts: list[dict[str, Any]] = []
+        unknown: list[str] = []
+        for name, spec in p.facts.items():
+            value = sc.facts.get(name)
+            if value is None:
+                unknown.append(name)
+            else:
+                facts.append({"name": name, "value": value, "type": spec.type, "doc": spec.doc})
+        got = {f.rule: f.kind for f in d.findings}
+        record: dict[str, Any] = {
+            "schema": SCENARIO_SCHEMA,
+            "pack": d.pack,
+            "pack_version": d.pack_version,
+            "pack_digest": d.pack_digest,
+            "scenario": sc.name,
+            "source_file": sc.source_file,
+            "require_approved": sc.require_approved,
+            "facts": facts,
+            "unknown_facts": unknown,
+            "expected_verdict": sc.expect.verdict,
+            "verdict": d.verdict.value,
+            "decision_id": d.decision_id,
+            "matches_expectation": d.verdict.value == sc.expect.verdict
+            and got == sc.expect.findings,
+            "findings": [
+                {
+                    "rule": f.rule,
+                    "kind": f.kind,
+                    "title": rules[f.rule].title if f.rule in rules else None,
+                    "cites": [{"id": c.id, "sha256": c.sha256} for c in f.cites],
+                }
+                for f in d.findings
+            ],
+            "rules_evaluated": [
+                {
+                    "id": rid,
+                    "title": rules[rid].title if rid in rules else None,
+                    "cites": (
+                        [{"id": c.id, "sha256": c.sha256} for c in _cites(p, rules[rid])]
+                        if rid in rules
+                        else []
+                    ),
+                }
+                for rid in d.rule_ids_evaluated
+            ],
+        }
+        if sc.description:
+            record["description"] = sc.description
+        out.append(record)
+    return out
 
 
 def certify(

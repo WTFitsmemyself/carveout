@@ -62,6 +62,7 @@ The public API is what `carveout.__all__` lists; everything else is internal.
 | `verify_record(record)` | a stored record hashes to its `decision_id` |
 | `certify(pack, facts, ...)` | Lean 4 kernel check of the decision; returns a `Certificate` |
 | `list_packs()` | the pack directories on the search path |
+| `scenario_records(pack)` | each scenario with the decision carveout reaches on it, as dicts (the rows `carveout scenarios` prints) |
 
 Facts are a mapping, flat (`"seller.affiliate": False`) or nested (`{"seller": {"affiliate":
 False}}`). A missing fact or `None` means unknown, and unknown never passes. Fact names a pack
@@ -120,6 +121,47 @@ writes `audit/<decision_id>.json`, and exits 1 ("hold"). Its core is:
 decision = carveout.check(PACK, facts, require_approved=require_approved)
 send = decision.is_compliant()
 ```
+
+## Scenario export
+
+Every pack ships worked examples in `packs/<id>/scenarios/`. `carveout scenarios <pack>` prints
+them with the decision carveout actually reaches on each, as JSON Lines — one object per line, in
+the order of the scenario files, so it streams and diffs cleanly:
+
+<!-- snippet: scenario-export -->
+```sh
+carveout scenarios us-rule-144
+```
+
+Add `--json` to get one JSON array instead of one object per line.
+
+The same data is available to Python as `carveout.scenario_records(pack)`. Each decision is
+reached with `decided_at` pinned to the epoch, which is what lint L5 checks, so the rows are
+deterministic and `matches_expectation` is exactly L5's comparison: the verdict equals the
+scenario's `expect.verdict` and the finding set (rule to kind) equals `expect.findings`.
+
+| field | from |
+| --- | --- |
+| `schema` | the constant `carveout-scenario/1` |
+| `pack`, `pack_version`, `pack_digest` | the decision |
+| `scenario`, `description` | the scenario's name, and its description when it has one |
+| `source_file` | the scenario file, relative to the pack |
+| `require_approved` | the scenario's setting, which changes the verdict |
+| `facts` | each known fact as `{name, value, type, doc}`, `type` and `doc` from the pack's fact spec |
+| `unknown_facts` | the declared facts the scenario leaves `null` (unknown facts never pass) |
+| `expected_verdict`, `verdict` | what the pack expects, and what carveout decided |
+| `decision_id` | the decision's reproducible id |
+| `matches_expectation` | `true` when verdict and findings match the scenario's expectation |
+| `findings` | `{rule, kind, title, cites}` per finding, each cite pinned by `sha256` |
+| `rules_evaluated` | `{id, title, cites}` per rule the engine evaluated |
+
+A pack with blocking lint errors exits non-zero with the message lint L5 gives, rather than
+exporting rows you cannot trust.
+
+This exists so an evaluation tool does not have to import carveout's model classes to read a
+pack's examples: `regllm` turns these rows into `compliance_check` test records with known
+Yes/No answers ([regllm#32](https://github.com/esploro-group/regllm/issues/32)), and any other
+harness can read the same file.
 
 ## CLI in CI/CD and scripts
 

@@ -1,5 +1,5 @@
-"""Command line: ``carveout demo|guide|packs|check|keygen|verify|explain|report|lint|certify|
-export-lean|ingest|ui|mcp``. Bare ``carveout`` prints an overview.
+"""Command line: ``carveout demo|guide|packs|scenarios|check|keygen|verify|explain|report|lint|
+certify|export-lean|ingest|ui|mcp``. Bare ``carveout`` prints an overview.
 
 ``carveout check`` exit codes (only ``compliant`` exits 0, so a script can never mistake any
 other answer for a pass): 0 compliant, 3 violation, 4 escalate, 5 not_applicable, 1 pack or input
@@ -190,6 +190,41 @@ def lint(
             f"{len(errors)} error(s)" + ("" if errors else " - OK")
         )
     raise typer.Exit(1 if errors else 0)
+
+
+@app.command("scenarios")
+def scenarios_cmd(
+    pack: PackArg,
+    corpus: CorpusOpt = None,
+    as_json: JsonOpt = False,
+) -> None:
+    """Export each scenario with the decision carveout reaches on it, as JSON Lines.
+
+    One object per scenario, in the order of the scenario files: its facts, what the pack
+    expects, and the verdict carveout actually reaches. Each decision is reached the way lint L5
+    reaches it, with ``decided_at`` pinned, so the output is deterministic. ``--json`` prints them
+    as one array instead. The format is documented in docs/integrations.md, "Scenario export".
+    """
+    from .api import scenario_records
+
+    p = _load(pack, corpus, as_json)
+    try:
+        records = scenario_records(p)
+    except PackInvalid:
+        raise _fail(
+            "error: cannot run scenarios: pack has blocking lint errors",
+            as_json=as_json,
+            kind="pack_invalid",
+        ) from None
+    except InputError as e:
+        raise _fail(
+            f"error: scenario facts invalid: {e}", as_json=as_json, kind="invalid_facts"
+        ) from None
+    if as_json:
+        _dump(records)
+    else:
+        for record in records:
+            typer.echo(json.dumps(record, ensure_ascii=False))
 
 
 def _read_facts(path: Path, as_json: bool = False) -> dict[str, Any]:

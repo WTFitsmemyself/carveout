@@ -10,6 +10,12 @@ First public version.
 
 ### Added
 
+- `carveout scenarios <pack>` (and `carveout.scenario_records(pack)`) exports each scenario with
+  the decision carveout reaches on it, as JSON Lines: facts with their declared type and doc,
+  unknown facts, the expected and actual verdict, findings with sha256-pinned cites, and whether
+  they match. Deterministic, because decisions use the pinned `decided_at` that lint L5 uses. The
+  format is in `docs/integrations.md` ("Scenario export") and is what regllm reads for
+  [regllm#32](https://github.com/esploro-group/regllm/issues/32).
 - `carveout report --summary` hides individual exceptions while keeping coverage counts,
   unhandled markers and lint errors visible.
 - Fail-closed engine with strong-Kleene three-valued evaluation. Verdicts are `compliant`,

@@ -83,6 +83,15 @@ GUIDE: dict[str, Any] = {
             "json": True,
         },
         {
+            "name": "scenarios",
+            "usage": "carveout scenarios <pack> [--json]",
+            "does": "Export each scenario with the decision carveout reaches on it, as JSON Lines: "
+            "one object per line with its facts, the expected verdict and the actual one, findings "
+            "with sha256 cites, and whether they match. Deterministic (decided_at is pinned, as "
+            "lint L5 does). --json prints one array instead.",
+            "json": True,
+        },
+        {
             "name": "check",
             "usage": "carveout check <pack> --facts FILE|- [--no-require-approved] "
             "[--sign KEYFILE --sign-out SIGFILE] [--json]",

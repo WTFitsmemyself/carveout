@@ -51,6 +51,7 @@ KNOWN = {
     "python-example",
     "python-example-core",
     "shell-gate",
+    "scenario-export",
     "github-actions",
     "pre-commit",
     "mcp-claude-code",
@@ -527,3 +528,16 @@ def test_decision_sign_cli_snippet(tmp_path):
     assert proc.stdout.count("verify: FAILED") == 1
     assert (tmp_path / "audit-key.key").is_file() and (tmp_path / "audit-key.pub").is_file()
     assert json.loads((tmp_path / "decision.sig.json").read_text())["algorithm"] == "ed25519"
+
+
+def test_scenario_export_snippet():
+    """`carveout scenarios <pack>` prints one parseable object per scenario, all matching."""
+    proc = bash(SNIPPETS["scenario-export"].body, REPO)
+    assert proc.returncode == 0, proc.stderr
+    rows = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
+    assert rows, "the pack has scenarios"
+    assert all(r["schema"] == "carveout-scenario/1" for r in rows)
+    assert all(r["matches_expectation"] for r in rows)
+    assert [r["scenario"] for r in rows] == [
+        s.name for s in carveout.load_pack("us-rule-144").scenarios
+    ]
